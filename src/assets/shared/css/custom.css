@@ -77,3 +77,16 @@ body.libis-ready::after {
       90px 0 #582c9f;
   }
 }
+
+/* fix for bookshelf background image : 
+host keeps on want ting to go to :https://kuleuven.limo.libis.be/nde/assets/images/homePageImages/search_background.svg
+this file is read at the beginning and never removed so we can work in here : 
+we save the blue bg image as src/assets/shared/images/landing-background.jpg.
+thenadd this here : 
+.top-bar-background-image {
+  background-image: url("../images/landing-background.jpg") !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+*/

@@ -66,7 +66,9 @@ export class LangSyncEvent extends NDEEventBase implements OnDestroy {
       `[LangSyncEvent] URL lang=${urlLang} but active lang=${activeLang}; correcting URL.`,
     );
     tree.queryParams = { ...tree.queryParams, lang: activeLang };
-    this.shellRouter.navigateByUrl(tree, { replaceUrl: true });
+    const url = new URL(window.location.href);
+    url.searchParams.set('lang', activeLang);
+    window.history.replaceState(window.history.state, '', url.toString());
   }
 
   override ngOnDestroy(): void {

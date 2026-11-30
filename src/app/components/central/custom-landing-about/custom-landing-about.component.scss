@@ -8,6 +8,16 @@
 //     display: list-item !important;
 //   }
 // }
+// rwhen smal text in description make the block snoit shirk :
+:host {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+
+#custom-about {
+  width: 100%;
+}
 #custom-about .about-content {
   display: flex;
   width: 100%;

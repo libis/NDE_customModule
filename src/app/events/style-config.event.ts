@@ -481,7 +481,7 @@ export class styleConfigEvent extends NDEEventBase {
       this.getHideLoginBannerStyles(),
       this.getHideRequestSectionStyles(),
       this.getLandingButtonsColorStyles(),
-      // this.getHideNativeLandingPageStyles(),/// turned of for suppor ticket
+      this.getHideNativeLandingPageStyles(), /// turned of for suppor ticket
       this.getExtraSpaceAfterLogoStyles(),
       this.getActiveMenuItemInBoldStyles(),
       this.getSearchBarBackdropStyles(),
