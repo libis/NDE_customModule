@@ -1,4 +1,4 @@
-import { Component, DoCheck, Input, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Subscription, merge } from 'rxjs';
 import { NDEComponent } from 'src/app/decorators/nde-component.decorator';
@@ -6,14 +6,18 @@ import { NDEComponent } from 'src/app/decorators/nde-component.decorator';
 /****************************************************************************************/
 /*  Port of the Primo VE "custom-union-catalog-login" customization.                    */
 /*                                                                                      */
-/*  The institutions shown in the (union catalog) login dialog are configured per view  */
-/*  in the code table:                                                                  */
-/*    nde.custom.almaInstitutionsFilterInstCodeList          (preferred NDE key)        */
-/*    nui.customization.almaInstitutionsFilterInstCodeList   (legacy Primo VE key)      */
-/*  Value: comma separated list of institution codes that may appear.                   */
-/*  e.g. 32KUL_LIBIS_NETWORK:DOKS_UNION_NDE                                             */
+/*  Only the institutions listed in the code table (View Labels) are shown in the       */
+/*  union catalog login dialog. Keys, first one with a value wins:                      */
+/*    <vid>.nde.custom.almaInstitutionsFilterInstCodeList                               */
+/*    <vid>.nui.customization.almaInstitutionsFilterInstCodeList                        */
+/*    nde.custom.almaInstitutionsFilterInstCodeList                                     */
+/*    nui.customization.almaInstitutionsFilterInstCodeList                              */
+/*  Value: comma separated institution codes, e.g. 32KUL_KHK,32KUL_KHM                  */
+/*  No value -> the full list is shown.                                                 */
 /*                                                                                      */
-/*  When the label is missing / NOT_DEFINED nothing is filtered.                        */
+/*  The host's institution list can't be reached from a remote component (production    */
+/*  build), so the rows are filtered with CSS on the code in each button's data-qa:     */
+/*    button[data-qa="union-login-institution-btn-<CODE>"]                              */
 /****************************************************************************************/
 
 const BASE_KEYS = [
@@ -21,33 +25,15 @@ const BASE_KEYS = [
   'nui.customization.almaInstitutionsFilterInstCodeList',
 ];
 
-/**
- * Keys to try, in order. View Labels rows are prefixed with the view
- * (e.g. 32KUL_LIBIS_NETWORK:DOKS_NDE_UNION.nui.customization...), so try the
- * view-prefixed keys first, then the plain keys (same approach as
- * style-config.event.ts for nde.custom.primaryColor).
- */
-function labelKeys(): string[] {
-  const vid = new URLSearchParams(window.location.search).get('vid') ?? '';
-  return [...(vid ? BASE_KEYS.map((k) => `${vid}.${k}`) : []), ...BASE_KEYS];
-}
-
-/** Host property names that may hold the institution list (VE name first). */
-const KNOWN_LIST_PROPS = [
-  'unionCatalogInstitutionsList',
-  '_unionCatalogInstitutionsList',
-  'institutionsList',
-  'institutions',
-];
-
-/** Marker on a filtered array, pointing back to the unfiltered original. */
-const ORIGINAL = '__libisOriginalInstList';
+const STYLE_ID = 'style_union_login_institution_filter';
+const LIST =
+  'nde-union-view-login-form ul[data-qa="union-login-institution-list"]';
 
 @NDEComponent({
-  selector: 'nde-login',
+  selector: 'nde-union-view-login-form',
   position: 'after',
   description:
-    'Filters the union catalog login institution list on a per-view code table label',
+    'Filters the union catalog login institution list on a code table label',
 })
 @Component({
   selector: 'custom-union-catalog-login-filter',
@@ -55,17 +41,14 @@ const ORIGINAL = '__libisOriginalInstList';
   template: '',
 })
 export class CustomUnionCatalogLoginFilterComponent
-  implements OnInit, DoCheck, OnDestroy
+  implements OnInit, OnDestroy
 {
-  @Input() hostComponent!: any;
-
-  private allowedCodes: string[] = [];
   private sub = new Subscription();
 
   constructor(private translate: TranslateService) {}
 
   ngOnInit(): void {
-    this.readAllowedCodes();
+    this.apply();
 
     // translations may arrive/change after the component is created
     this.sub.add(
@@ -73,22 +56,13 @@ export class CustomUnionCatalogLoginFilterComponent
         this.translate.onLangChange,
         this.translate.onTranslationChange,
         this.translate.onDefaultLangChange,
-      ).subscribe(() => {
-        this.readAllowedCodes();
-        this.applyFilter(true);
-      }),
+      ).subscribe(() => this.apply()),
     );
-
-    this.applyFilter();
-  }
-
-  /** The host can (re)load its institution list at any time, so check on every CD run. */
-  ngDoCheck(): void {
-    this.applyFilter();
   }
 
   ngOnDestroy(): void {
     this.sub.unsubscribe();
+    document.getElementById(STYLE_ID)?.remove();
   }
 
   /** Returns the translation, or '' when it is missing / NOT_DEFINED */
@@ -97,82 +71,41 @@ export class CustomUnionCatalogLoginFilterComponent
     return v && v !== 'NOT_DEFINED' && v !== key ? v : '';
   }
 
-  private readAllowedCodes(): void {
-    const keys = labelKeys();
-    const key = keys.find((k) => !!this.getValue(k));
-    const value = key ? this.getValue(key) : '';
-    this.allowedCodes = value
+  private getAllowedCodes(): string[] {
+    const vid = new URLSearchParams(window.location.search).get('vid') ?? '';
+    const keys = [
+      ...(vid ? BASE_KEYS.map((k) => `${vid}.${k}`) : []),
+      ...BASE_KEYS,
+    ];
+    const value = keys.map((k) => this.getValue(k)).find((v) => !!v) ?? '';
+    return value
       .split(',')
       .map((c) => c.trim())
-      .filter(Boolean);
-    console.log(
-      '[UnionCatalogLoginFilter] allowed codes from',
-      key ?? `none of ${keys.join(', ')}`,
-      this.allowedCodes,
-    );
+      .filter((c) => /^[A-Za-z0-9_:-]+$/.test(c));
   }
 
-  /**
-   * @param force re-filter lists that were already filtered (used when the label changed)
-   */
-  private applyFilter(force = false): void {
-    const host = this.hostComponent;
-    if (!host) return;
+  private apply(): void {
+    const codes = this.getAllowedCodes();
+    document.getElementById(STYLE_ID)?.remove();
 
-    for (const prop of this.findInstitutionLists(host)) {
-      const raw = host[prop];
-      const isSignal =
-        typeof raw === 'function' && typeof raw.set === 'function';
-      const current = isSignal ? raw() : raw;
-      if (!Array.isArray(current)) continue;
-
-      const alreadyFiltered = ORIGINAL in current;
-      if (alreadyFiltered && !force) continue;
-
-      const original: any[] = alreadyFiltered
-        ? (current as any)[ORIGINAL]
-        : current;
-
-      // no label for this view -> restore / keep the full list
-      if (!this.allowedCodes.length) {
-        if (alreadyFiltered)
-          isSignal ? raw.set(original) : (host[prop] = original);
-        continue;
-      }
-
-      const filtered = original.filter((inst: any) =>
-        this.allowedCodes.includes(inst?.code),
-      );
-      Object.defineProperty(filtered, ORIGINAL, { value: original });
-
-      console.log(
-        `[UnionCatalogLoginFilter] ${prop}: ${original.length} -> ${filtered.length} institutions`,
-      );
-
-      if (isSignal) raw.set(filtered);
-      else host[prop] = filtered;
-    }
-  }
-
-  /** Names of host properties that look like an institution list. */
-  private findInstitutionLists(host: any): string[] {
-    const props = new Set<string>(KNOWN_LIST_PROPS.filter((p) => p in host));
-
-    for (const prop of Object.keys(host)) {
-      if (!/institution/i.test(prop)) continue;
-      const raw = host[prop];
-      const value =
-        typeof raw === 'function' && typeof raw.set === 'function'
-          ? raw()
-          : raw;
-      if (
-        Array.isArray(value) &&
-        value.some((v) => v && typeof v === 'object' && 'code' in v)
-      ) {
-        props.add(prop);
-      }
+    if (!codes.length) {
+      console.log('[UnionCatalogLoginFilter] no label -> full list');
+      return;
     }
 
-    return Array.from(props);
+    const show = codes
+      .map(
+        (c) => `${LIST} > li:has([data-qa="union-login-institution-btn-${c}"])`,
+      )
+      .join(',\n');
+
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = `
+      ${LIST} > li { display: none !important; }
+      ${show} { display: list-item !important; }
+    `;
+    document.head.appendChild(style);
+    console.log('[UnionCatalogLoginFilter] showing only:', codes);
   }
 }
