@@ -1,10 +1,16 @@
 <div class="grid-item logo margin-left-huge">
-<a [href]="logoUrl" class="logo-link">
-      <img
-        [src]="logoSrc"
-        alt="Library logo"
-        class="logo-img"
-        (error)="onImgError()"
-      />
-</a>
+  <!-- <a [href]="logoUrl" class="logo-link"> -->
+  <a
+    [href]="logoUrl"
+    class="logo-link"
+    [attr.target]="openInNewTab ? '_blank' : null"
+    [attr.rel]="openInNewTab ? 'noopener noreferrer' : null"
+  >
+    <img
+      [src]="logoSrc"
+      alt="Library logo"
+      class="logo-img"
+      (error)="onImgError()"
+    />
+  </a>
 </div>

@@ -29,6 +29,7 @@ export interface StyleConfig {
   ActiveMenuItemInBold?: BooleanOrViews; // actieve pagina in de topbar vet ipv enkel onderlijnd
   HideAboutImageOnMobile?: BooleanOrViews;
   QuickLinksStackedOnMobile?: BooleanOrViews;
+  LogoLinkInNewTab?: BooleanOrViews;
 }
 
 export const TOPBAR_STYLE_MAP = {
@@ -158,6 +159,7 @@ export const DEFAULT_STYLE_CONFIG: StyleConfig = {
   ActiveMenuItemInBold: true,
   HideAboutImageOnMobile: true,
   QuickLinksStackedOnMobile: true,
+  LogoLinkInNewTab: ['32KUL_KUL:KULeuven_NDE'],
 };
 
 export const STYLE_CONFIG = new InjectionToken<StyleConfig>('STYLE_CONFIG', {
