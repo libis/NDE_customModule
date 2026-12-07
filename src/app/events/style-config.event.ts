@@ -120,9 +120,59 @@ export class styleConfigEvent extends NDEEventBase {
     }
   `;
   }
+  // private injectPrimaryColor(): void {
+  //   const baseKey = 'nde.custom.primaryColor';
+  //   const vid = new URLSearchParams(window.location.search).get('vid') ?? '';
+  //   const viewKey = `${vid}.${baseKey}`;
+
+  //   const clean = (v: string | undefined, k: string) => {
+  //     const c = v?.trim();
+  //     return c && c !== k && c !== 'NOT_DEFINED' ? c : '';
+  //   };
+
+  //   this.translate
+  //     .get([viewKey, baseKey])
+  //     .subscribe((values: Record<string, string>) => {
+  //       const color =
+  //         (vid && clean(values[viewKey], viewKey)) ||
+  //         clean(values[baseKey], baseKey);
+  //       const isSet = !!color;
+  //       const isValidHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color);
+
+  //       const light = (pct: number) =>
+  //         `color-mix(in oklab, ${color} ${pct}%, white)`;
+  //       const dark = (pct: number) =>
+  //         `color-mix(in oklab, ${color} ${pct}%, black)`;
+
+  //       const tokens: Record<string, string> = {
+  //         primary: color,
+  //         'on-primary': '#ffffff',
+  //         'primary-container': light(20),
+  //         'on-primary-container': dark(35),
+  //         'primary-fixed': light(20),
+  //         'primary-fixed-dim': light(40),
+  //         'on-primary-fixed': dark(35),
+  //         'on-primary-fixed-variant': dark(70),
+  //         'inverse-primary': light(40),
+  //       };
+
+  //       const declarations = Object.entries(tokens)
+  //         .flatMap(([name, val]) => [
+  //           `--sys-${name}: ${val} !important;`,
+  //           `--mat-sys-${name}: ${val} !important;`,
+  //         ])
+  //         .join('\n');
+
+  //       this.toggleStyle(
+  //         'style_primary_color',
+  //         isSet && isValidHex,
+  //         `html, body {\n${declarations}\n}`,
+  //       );
+  //     });
+  // }
   private injectPrimaryColor(): void {
     const baseKey = 'nde.custom.primaryColor';
-    const vid = new URLSearchParams(window.location.search).get('vid') ?? '';
+    const vid = this.currentView;
     const viewKey = `${vid}.${baseKey}`;
 
     const clean = (v: string | undefined, k: string) => {
@@ -133,42 +183,64 @@ export class styleConfigEvent extends NDEEventBase {
     this.translate
       .get([viewKey, baseKey])
       .subscribe((values: Record<string, string>) => {
-        const color =
+        const custom =
           (vid && clean(values[viewKey], viewKey)) ||
           clean(values[baseKey], baseKey);
-        const isSet = !!color;
-        const isValidHex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color);
 
-        const light = (pct: number) =>
-          `color-mix(in oklab, ${color} ${pct}%, white)`;
-        const dark = (pct: number) =>
-          `color-mix(in oklab, ${color} ${pct}%, black)`;
+        // 1. custom color in the code table -> same as before
+        if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(custom)) {
+          this.applyPrimaryTokens(custom, false);
+          return;
+        }
 
-        const tokens: Record<string, string> = {
-          primary: color,
-          'on-primary': '#ffffff',
-          'primary-container': light(20),
-          'on-primary-container': dark(35),
-          'primary-fixed': light(20),
-          'primary-fixed-dim': light(40),
-          'on-primary-fixed': dark(35),
-          'on-primary-fixed-variant': dark(70),
-          'inverse-primary': light(40),
+        // 2. no custom color -> derive shades from Primo's own primary
+        const tryTheme = (attempt = 0) => {
+          const base = this.readThemePrimary();
+          if (base) {
+            this.applyPrimaryTokens(base, true);
+          } else if (attempt < 20) {
+            window.setTimeout(() => tryTheme(attempt + 1), 250);
+          }
         };
-
-        const declarations = Object.entries(tokens)
-          .flatMap(([name, val]) => [
-            `--sys-${name}: ${val} !important;`,
-            `--mat-sys-${name}: ${val} !important;`,
-          ])
-          .join('\n');
-
-        this.toggleStyle(
-          'style_primary_color',
-          isSet && isValidHex,
-          `html, body {\n${declarations}\n}`,
-        );
+        tryTheme();
       });
+  }
+
+  private readThemePrimary(): string {
+    return getComputedStyle(document.body)
+      .getPropertyValue('--mat-sys-primary')
+      .trim();
+  }
+
+  private applyPrimaryTokens(color: string, keepPrimary: boolean): void {
+    const light = (pct: number) =>
+      `color-mix(in oklab, ${color} ${pct}%, white)`;
+    const dark = (pct: number) =>
+      `color-mix(in oklab, ${color} ${pct}%, black)`;
+
+    const tokens: Record<string, string> = {
+      ...(keepPrimary ? {} : { primary: color, 'on-primary': '#ffffff' }),
+      'primary-container': light(20),
+      'on-primary-container': dark(35),
+      'primary-fixed': light(20),
+      'primary-fixed-dim': light(40),
+      'on-primary-fixed': dark(35),
+      'on-primary-fixed-variant': dark(70),
+      'inverse-primary': light(40),
+    };
+
+    const declarations = Object.entries(tokens)
+      .flatMap(([name, val]) => [
+        `--sys-${name}: ${val} !important;`,
+        `--mat-sys-${name}: ${val} !important;`,
+      ])
+      .join('\n');
+
+    this.toggleStyle(
+      'style_primary_color',
+      true,
+      `html, body {\n${declarations}\n}`,
+    );
   }
   private getTopbarStyles(
     specs: (typeof TOPBAR_STYLE_MAP)[keyof typeof TOPBAR_STYLE_MAP],
