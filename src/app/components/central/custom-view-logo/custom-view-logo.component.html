@@ -1,10 +1,11 @@
 <div class="grid-item logo margin-left-huge">
-  <!-- <a [href]="logoUrl" class="logo-link"> -->
+  <!-- external URL (other host) -> new tab; anything inside Limo/NDE -> current tab (router) -->
   <a
-    [href]="logoUrl"
+    [href]="link.href"
     class="logo-link"
-    [attr.target]="openInNewTab ? '_blank' : null"
-    [attr.rel]="openInNewTab ? 'noopener noreferrer' : null"
+    [attr.target]="link.external ? '_blank' : null"
+    [attr.rel]="link.external ? 'noopener noreferrer' : null"
+    (click)="onLogoClick($event)"
   >
     <img
       [src]="logoSrc"

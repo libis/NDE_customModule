@@ -159,7 +159,7 @@ export const DEFAULT_STYLE_CONFIG: StyleConfig = {
   ActiveMenuItemInBold: true,
   HideAboutImageOnMobile: true,
   QuickLinksStackedOnMobile: true,
-  LogoLinkInNewTab: ['32KUL_KUL:KULeuven_NDE'],
+  LogoLinkInNewTab: true,
 };
 
 export const STYLE_CONFIG = new InjectionToken<StyleConfig>('STYLE_CONFIG', {
